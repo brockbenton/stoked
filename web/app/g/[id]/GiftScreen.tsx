@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CardMeta, OpenedCard, WrappedCard } from "@/components/Cards";
 import { ClaimActions, type WalletChoice } from "@/components/ClaimActions";
+import { burstOrigin, Confetti, type BurstOrigin } from "@/components/Confetti";
 import { GiftBox } from "@/components/GiftBox";
 import { Sheet } from "@/components/Sheet";
 import { ValueLine } from "@/components/ValueLine";
@@ -22,7 +23,9 @@ type Claim =
   | { k: "failed"; message: string }
   | { k: "expired" };
 
-const UNWRAP_MS = 1200;
+/** The unwrap is a wind-up then a pop, about 1.2s together. */
+const WIND_UP_MS = 450;
+const POP_MS = 750;
 const REDUCED_MS = 250;
 const POLL_MS = 1500;
 const POLLS_BEFORE_STUCK = 6;
@@ -63,6 +66,8 @@ export function GiftScreen({ id }: { id: string }) {
   }, []);
 
   const unwrapping = useRef(false);
+  /** Set when a live unwrap pops the lid; cleared once the confetti has fallen. */
+  const [burst, setBurst] = useState<BurstOrigin | null>(null);
   const loadRef = useRef(load);
   loadRef.current = load;
   const claimRef = useRef(claim);
@@ -211,12 +216,19 @@ export function GiftScreen({ id }: { id: string }) {
     setTooEarly(false);
     setOpenError(null);
     setSheet("unwrapping");
-    const minDelay = sleep(reducedMotion() ? REDUCED_MS : UNWRAP_MS);
+    setBurst(null);
+    const still = reducedMotion();
+    const minDelay = sleep(still ? REDUCED_MS : WIND_UP_MS);
     try {
-      // Show the amount as soon as it's known so it can resolve mid-animation.
+      // The box winds up while the gift is fetched. The pop waits for both, so a slow
+      // response never leaves the amount or the confetti behind.
       const g = await getGiftClient().openGift(id, token);
       setGift(g);
       await minDelay;
+      if (!still) {
+        setBurst(burstOrigin(".closed__stage"));
+        await sleep(POP_MS);
+      }
       setSheet("reveal");
     } catch (e) {
       const code = codeOf(e);
@@ -403,11 +415,20 @@ export function GiftScreen({ id }: { id: string }) {
       )}
 
       {gift && sheet !== null && (
-        <Sheet fromName={gift.senderName} onClose={closeSheet} labelledBy="sheet-title" returnFocusTo={["gift-notice", "show-gift"]}>
+        <Sheet
+          fromName={gift.senderName}
+          onClose={() => {
+            setBurst(null); // reopening the sheet must not replay it
+            closeSheet();
+          }}
+          labelledBy="sheet-title"
+          returnFocusTo={["gift-notice", "show-gift"]}
+        >
           {(sheet === "box" || sheet === "unwrapping") && (
             <Closed
               gift={gift}
               unwrapping={sheet === "unwrapping"}
+              popped={burst !== null}
               tooEarly={tooEarly}
               error={openError}
               onUnwrap={unwrap}
@@ -416,6 +437,8 @@ export function GiftScreen({ id }: { id: string }) {
           {sheet === "reveal" && gift.status !== "wrapped" && (
             <Reveal gift={gift} claim={claim} onClaim={doClaim} onSwap={doSwap} />
           )}
+          {/* A sibling of both views, so it keeps falling across the switch to the reveal. */}
+          {burst && <Confetti origin={burst} onDone={() => setBurst(null)} />}
         </Sheet>
       )}
     </main>
@@ -478,12 +501,14 @@ function LoadError({ code, onRetry }: { code: string; onRetry: () => void }) {
 function Closed({
   gift,
   unwrapping,
+  popped,
   tooEarly,
   error,
   onUnwrap,
 }: {
   gift: PublicGift;
   unwrapping: boolean;
+  popped: boolean;
   tooEarly: boolean;
   error: string | null;
   onUnwrap: () => void;
@@ -492,7 +517,7 @@ function Closed({
   const locked =
     gift.status === "wrapped" && Boolean(gift.opensAt && (tooEarly || Date.parse(gift.opensAt) > Date.now() + 60_000));
   return (
-    <div className={`closed ${unwrapping ? "is-unwrapping" : ""}`}>
+    <div className={`closed ${unwrapping ? "is-unwrapping" : ""} ${unwrapping && popped ? "is-open" : ""}`}>
       <div className="closed__stage">
         <button
           type="button"

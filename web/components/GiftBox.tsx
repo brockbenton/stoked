@@ -2,6 +2,8 @@
 export function GiftBox({ variant = "box", className = "" }: { variant?: "box" | "card"; className?: string }) {
   return (
     <div className={`wrap wrap--${variant} ${className}`} aria-hidden="true">
+      {/* Light from inside, seen when the lid lifts. */}
+      {variant === "box" && <span className="wrap__glow" />}
       <span className="wrap__ribbon wrap__ribbon--v" />
       <span className="wrap__ribbon wrap__ribbon--h" />
       {variant === "box" && <span className="wrap__lid" />}
