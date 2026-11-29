@@ -44,6 +44,24 @@ Escrow and wallet payments are off unless you set their variables: see [turning 
 1. Install Phantom, and in its settings turn on Testnet Mode (Developer Settings) with Solana set to Devnet.
 2. Get devnet SOL from [faucet.solana.com](https://faucet.solana.com) and devnet USDC from [faucet.circle.com](https://faucet.circle.com) for the sending wallet. A $10 gift costs 10 USDC plus about 0.01 SOL. To change a mint's multiplier, for example to show a dividend, run `pnpm --filter @stoked/chain multiplier tNVDA 1.002`.
 
+## Token logos
+
+Wallets such as Phantom read a token's name and symbol from the mint and load its image from the JSON at the mint's metadata `uri`. The JSON and 512x512 icons are in `web/public/tokens/`, served at `/tokens/<ticker>.json` and `.png`.
+
+After those files are deployed, with `.env` set up as above (only the treasury can change the `uri`):
+
+```sh
+pnpm --filter @stoked/chain set:token-uris --ticker tNVDA   # try one first
+pnpm --filter @stoked/chain set:token-uris                  # then the rest
+```
+
+- The site defaults to `https://stoked-ebon.vercel.app`. Another address can be given as the first argument, but each JSON names its image on the default site.
+- Before sending anything, the script checks that every JSON it needs is reachable and matches the mint, and that its image is a PNG. `--skip-check` only works on a local validator.
+- Mints that already have the right `uri` are skipped, so it is safe to rerun. It prints each mint and signature, and adds rent first if the account needs it.
+- A wallet may keep showing the old blank icon for a while.
+
+To redraw the icons: `pnpm --filter @stoked/web exec node scripts/render-token-icons.mjs` (needs Playwright's Chromium, installed as below).
+
 ## Smoke test
 
 Creates, unwraps and claims a $10 gift on a deployment, then looks up the transfer by RPC and checks the mint, recipient and raw amount. It writes a real row and spends a little devnet SOL.

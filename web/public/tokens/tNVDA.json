@@ -1,0 +1,11 @@
+{
+  "name": "Nvidia (devnet test token)",
+  "symbol": "tNVDA",
+  "description": "A Stoked devnet test token labelled NVDA. It has no value, is not a share of stock, and is not issued or endorsed by the company it is named after.",
+  "image": "https://stoked-ebon.vercel.app/tokens/tNVDA.png",
+  "external_url": "https://stoked-ebon.vercel.app",
+  "properties": {
+    "category": "image",
+    "files": [{ "uri": "https://stoked-ebon.vercel.app/tokens/tNVDA.png", "type": "image/png" }]
+  }
+}

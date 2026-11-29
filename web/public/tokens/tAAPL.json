@@ -1,0 +1,11 @@
+{
+  "name": "Apple (devnet test token)",
+  "symbol": "tAAPL",
+  "description": "A Stoked devnet test token labelled AAPL. It has no value, is not a share of stock, and is not issued or endorsed by the company it is named after.",
+  "image": "https://stoked-ebon.vercel.app/tokens/tAAPL.png",
+  "external_url": "https://stoked-ebon.vercel.app",
+  "properties": {
+    "category": "image",
+    "files": [{ "uri": "https://stoked-ebon.vercel.app/tokens/tAAPL.png", "type": "image/png" }]
+  }
+}

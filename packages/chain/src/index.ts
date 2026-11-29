@@ -15,6 +15,7 @@ import { deriveMintAddresses, getMultiplierSchedule, type MintAddresses } from "
 export * from "./claim";
 export * from "./cluster";
 export * from "./mints";
+export * from "./token-uris";
 
 export interface BuildClaimInput {
   ticker: Ticker;

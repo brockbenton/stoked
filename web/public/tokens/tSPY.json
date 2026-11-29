@@ -1,0 +1,11 @@
+{
+  "name": "S&P 500 ETF (devnet test token)",
+  "symbol": "tSPY",
+  "description": "A Stoked devnet test token labelled SPY. It has no value, is not a share of any fund, and is not issued or endorsed by the fund it is named after.",
+  "image": "https://stoked-ebon.vercel.app/tokens/tSPY.png",
+  "external_url": "https://stoked-ebon.vercel.app",
+  "properties": {
+    "category": "image",
+    "files": [{ "uri": "https://stoked-ebon.vercel.app/tokens/tSPY.png", "type": "image/png" }]
+  }
+}
