@@ -29,12 +29,11 @@ test.beforeEach(async ({ page }) => {
 const bursts = (page: Page) => page.evaluate(() => window.bursts);
 const reveal = (page: Page) => page.getByRole("heading", { name: "$10.00 of Nvidia" });
 
-/** The closed box in its sheet, with the page clock stopped so frames can be stepped. */
+/** The closed box that opens on arrival, with the page clock stopped so frames can be stepped. */
 async function openClosedSheet(page: Page) {
   await page.goto(giftUrl(ids.wrapped));
   await page.clock.runFor(1000);
   const unwrap = page.getByRole("button", { name: "Unwrap the gift" });
-  if (!(await unwrap.isVisible())) await page.getByRole("button", { name: /Alex sent you a gift/ }).click();
   await expect(unwrap).toBeVisible();
   await page.clock.pauseAt(new Date("2026-11-28T15:11:00.000Z"));
   return unwrap;
@@ -154,6 +153,90 @@ test("closing mid-burst removes it, and reopening the sheet doesn't replay it", 
   await page.clock.runFor(2000);
   await expect(page.locator(".confetti")).toHaveCount(0);
   expect(await bursts(page)).toBe(1);
+});
+
+test.describe("closing the sheet mid-unwrap sticks", () => {
+  const dialog = (page: Page) => page.getByRole("dialog");
+  const card = (page: Page) => page.getByRole("button", { name: /Alex sent you a gift/ });
+
+  // The open response lands at 250ms and the pop at 450ms.
+  for (const [when, ms] of [
+    ["before the gift arrives", 100],
+    ["after it arrives, before the pop", 350],
+  ] as const) {
+    test(`closed ${when}: it stays closed, the gift still opens, and nothing bursts`, async ({ page }) => {
+      const unwrap = await openClosedSheet(page);
+      await unwrap.click();
+      await page.clock.runFor(ms);
+      await page.keyboard.press("Escape");
+      await expect(dialog(page)).toHaveCount(0);
+      await page.clock.runFor(3000);
+      await expect(dialog(page)).toHaveCount(0);
+      await expect(page.getByRole("article", { name: "Gift from Alex" })).toBeVisible();
+      const show = page.getByRole("button", { name: "Show gift" });
+      await expect(show).toBeFocused();
+      expect(await bursts(page)).toBe(0);
+      await show.click();
+      await expect(reveal(page)).toBeVisible();
+      await expect(page.locator(".confetti")).toHaveCount(0);
+    });
+  }
+
+  test("closed during the pop: it stays closed and the confetti goes with it", async ({ page }) => {
+    const unwrap = await openClosedSheet(page);
+    await unwrap.click();
+    await page.clock.runFor(600);
+    await expect(page.locator(".confetti")).toHaveCount(1);
+    await page.getByRole("button", { name: "Close" }).click();
+    await page.clock.runFor(3000);
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(page.locator(".confetti")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Show gift" })).toBeVisible();
+    expect(await bursts(page)).toBe(1);
+  });
+
+  test("with reduced motion too", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const unwrap = await openClosedSheet(page);
+    await unwrap.click();
+    await page.clock.runFor(100);
+    await page.keyboard.press("Escape");
+    await page.clock.runFor(3000);
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Show gift" })).toBeVisible();
+  });
+
+  test("a box reopened from the card before the gift arrives goes to the reveal, without confetti", async ({ page }) => {
+    const unwrap = await openClosedSheet(page);
+    await unwrap.click();
+    await page.clock.runFor(50);
+    await page.keyboard.press("Escape");
+    await card(page).click();
+    await expect(dialog(page)).toBeVisible();
+    await page.clock.runFor(2000);
+    await expect(reveal(page)).toBeVisible();
+    expect(await bursts(page)).toBe(0);
+  });
+
+  test("a refused open doesn't bring the box back", async ({ page }) => {
+    // In the last minute before it opens, the box can be tapped and the server says too early.
+    await page.clock.setSystemTime(new Date("2026-12-25T07:59:30.000Z"));
+    await page.goto(giftUrl(ids.wrappedScheduled));
+    await page.clock.runFor(1000);
+    const unwrap = page.getByRole("button", { name: "Unwrap the gift" });
+    await expect(unwrap).toBeVisible();
+    await page.clock.pauseAt(new Date("2026-12-25T07:59:40.000Z"));
+    await unwrap.click();
+    await page.clock.runFor(100);
+    await page.keyboard.press("Escape");
+    await page.clock.runFor(3000);
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(card(page)).toBeFocused();
+    expect(await bursts(page)).toBe(0);
+    // The answer was still taken in: the box now says to come back.
+    await card(page).click();
+    await expect(page.getByText(/It opens Fri, Dec 25.*Come back then\./)).toBeVisible();
+  });
 });
 
 test.describe("reduced motion", () => {

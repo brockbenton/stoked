@@ -38,7 +38,7 @@ export function WrappedCard({
     </>
   );
   return onOpen ? (
-    <button type="button" className="wcard" onClick={onOpen}>
+    <button type="button" className="wcard" id="wrapped-card" onClick={onOpen}>
       {body}
     </button>
   ) : (

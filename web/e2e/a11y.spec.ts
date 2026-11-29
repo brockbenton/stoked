@@ -55,17 +55,19 @@ const screens: Array<{ name: string; go: (page: Page) => Promise<void> }> = [
   {
     name: "wrapped card",
     go: async (p) => {
+      // The box opens on arrival; the card is what closing it leaves behind.
       await p.goto(giftUrl(ids.wrapped));
       await p.clock.runFor(1000);
+      await p.getByRole("button", { name: "Close" }).click();
+      await expect(p.getByRole("dialog")).toHaveCount(0);
     },
   },
   {
     name: "closed sheet",
     go: async (p) => {
       await p.goto(giftUrl(ids.wrapped));
-      await p.clock.runFor(1000);
-      await p.getByRole("button", { name: /Alex sent you a gift/ }).click();
-      await p.clock.runFor(500);
+      await p.clock.runFor(1500);
+      await expect(p.getByRole("dialog")).toBeVisible();
     },
   },
   {
@@ -132,10 +134,12 @@ test("accessible names on key controls", async ({ page }) => {
   await expect(page.getByRole("textbox", { name: "Add a note" })).toBeVisible();
   await page.goto(giftUrl(ids.wrapped));
   await page.clock.runFor(1000);
-  await page.getByRole("button", { name: "A stock gift inside Alex sent you a gift Tap to unwrap" }).click();
   await expect(page.getByRole("dialog", { name: "Alex sent you a gift" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Close" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Unwrap the gift" })).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "A stock gift inside Alex sent you a gift Tap to unwrap" }).click();
+  await expect(page.getByRole("dialog", { name: "Alex sent you a gift" })).toBeVisible();
 });
 
 test("keyboard: compose a gift without a pointer", async ({ page }) => {
@@ -166,11 +170,8 @@ test("keyboard: compose a gift without a pointer", async ({ page }) => {
 test("keyboard: unwrap and claim without a pointer, focus stays in the sheet", async ({ page }) => {
   await page.goto(giftUrl(ids.wrapped));
   await page.clock.runFor(1000);
-  const card = page.getByRole("button", { name: /Alex sent you a gift/ });
-  await card.focus();
-  await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toBeVisible();
+  await expect(dialog).toBeFocused();
   // Tab cycles inside the dialog.
   for (let i = 0; i < 4; i++) {
     await page.keyboard.press("Tab");
@@ -194,11 +195,17 @@ test("keyboard: Escape closes the sheet and returns focus to the card", async ({
   await page.goto(giftUrl(ids.wrapped));
   await page.clock.runFor(1000);
   const card = page.getByRole("button", { name: /Alex sent you a gift/ });
-  await card.focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog")).toBeVisible();
+  const dialog = page.getByRole("dialog");
+  // The sheet that opened on arrival.
+  await expect(dialog).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+  await expect(card).toBeFocused();
+  // And one opened from the card.
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
   await expect(card).toBeFocused();
 });
 
@@ -208,7 +215,6 @@ test.describe("reduced motion", () => {
   test("unwrap is a short crossfade, not the 1.2s animation", async ({ page }) => {
     await page.goto(giftUrl(ids.wrapped));
     await page.clock.runFor(1000);
-    await page.getByRole("button", { name: /Alex sent you a gift/ }).click();
     await page.getByRole("button", { name: "Unwrap the gift" }).click();
     const anims = await page.evaluate(() =>
       document.getAnimations().map((a) => ({
@@ -227,7 +233,6 @@ test.describe("reduced motion", () => {
 test("full motion runs the unwrap animation", async ({ page }) => {
   await page.goto(giftUrl(ids.wrapped));
   await page.clock.runFor(1000);
-  await page.getByRole("button", { name: /Alex sent you a gift/ }).click();
   await page.getByRole("button", { name: "Unwrap the gift" }).click();
   const names = await page.evaluate(() => document.getAnimations().map((a) => (a as CSSAnimation).animationName));
   expect(names).toEqual(expect.arrayContaining(["bow-loosen", "lid-lift"]));

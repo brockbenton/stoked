@@ -58,6 +58,8 @@ export function GiftScreen({ id }: { id: string }) {
   const polling = useRef(false);
   // Bumped when this tab changes the gift, so an older background poll can't undo it.
   const version = useRef(0);
+  /** The box opens by itself only once, so after a close only the card brings it back. */
+  const boxShown = useRef(false);
 
   const gift = load.k === "ready" ? load.gift : null;
   const setGift = useCallback((g: PublicGift) => {
@@ -72,19 +74,31 @@ export function GiftScreen({ id }: { id: string }) {
   loadRef.current = load;
   const claimRef = useRef(claim);
   claimRef.current = claim;
+  const sheetRef = useRef(sheet);
+  sheetRef.current = sheet;
 
   const fetchGift = useCallback(async () => {
     setLoad({ k: "loading" });
-    // Read the token here: state from the mount effect isn't set yet on first load.
-    const hasToken = readTokenFromHash(window.location.hash).length > 0;
     try {
       const g = await getGiftClient().getGift(id);
       setLoad({ k: "ready", gift: g });
-      // Only the recipient (link with a token) gets the reveal and claim sheet.
-      if (hasToken && g.status === "opened") setSheet("reveal");
-      if (hasToken && g.status === "claiming") {
+      // Read the token from the address as it is now: state from the mount effect isn't
+      // set yet on first load, and the link may have changed while this was loading.
+      const hasToken = readTokenFromHash(window.location.hash).length > 0;
+      // Only the recipient (link with a token) gets the box, reveal and claim sheet.
+      if (!hasToken) setSheet(null);
+      else if (g.status === "wrapped") {
+        // Arriving on a wrapped gift shows the box, so the only tap is on the box itself.
+        if (!boxShown.current) {
+          boxShown.current = true;
+          setSheet("box");
+        }
+      } else if (g.status === "claimed") {
+        // Don't leave a closed box showing for a gift claimed elsewhere.
+        setSheet((s) => (s === "box" ? null : s));
+      } else {
         setSheet("reveal");
-        setClaim({ k: "pending", stuck: false });
+        if (g.status === "claiming") setClaim({ k: "pending", stuck: false });
       }
       if (g.status === "claimed") setAlreadyClaimed(true);
     } catch (e) {
@@ -103,6 +117,9 @@ export function GiftScreen({ id }: { id: string }) {
     // Pasting the private link over the public one only changes the fragment: no reload.
     const onHash = () => {
       setToken(readTokenFromHash(window.location.hash));
+      // What went wrong with the old link says nothing about the new one.
+      setOpenError(null);
+      setTooEarly(false);
       void fetchGift();
     };
     const on = () => {
@@ -225,17 +242,28 @@ export function GiftScreen({ id }: { id: string }) {
       const g = await getGiftClient().openGift(id, token);
       setGift(g);
       await minDelay;
-      if (!still) {
+      // Closing the sheet mid-unwrap sticks: no pop, and the result doesn't reopen it.
+      if (!still && sheetRef.current === "unwrapping") {
         setBurst(burstOrigin(".closed__stage"));
         await sleep(POP_MS);
       }
-      setSheet("reveal");
+      // A box reopened from the card in the meantime moves on to what was inside.
+      setSheet((s) => (s === null ? null : "reveal"));
+      // The card that took focus at the close has been replaced; don't leave focus nowhere.
+      if (sheetRef.current === null && document.activeElement === document.body) {
+        document.getElementById("show-gift")?.focus();
+      }
     } catch (e) {
       const code = codeOf(e);
-      setSheet("box");
+      setSheet((s) => (s === "unwrapping" ? "box" : s));
       if (code === "too_early") setTooEarly(true);
-      else if (code === "invalid_state") void fetchGift();
-      else setOpenError(code === "offline" ? "You're offline. Connect and tap the box again." : "Couldn't unwrap it. Try again.");
+      else if (code === "invalid_state") {
+        // fetchGift can open the sheet, so after a close only refresh the gift.
+        if (sheetRef.current === null) void getGiftClient().getGift(id).then(setGift, () => undefined);
+        else void fetchGift();
+      } else {
+        setOpenError(code === "offline" ? "You're offline. Connect and tap the box again." : "Couldn't unwrap it. Try again.");
+      }
     } finally {
       unwrapping.current = false;
     }
@@ -422,7 +450,7 @@ export function GiftScreen({ id }: { id: string }) {
             closeSheet();
           }}
           labelledBy="sheet-title"
-          returnFocusTo={["gift-notice", "show-gift"]}
+          returnFocusTo={["gift-notice", "show-gift", "wrapped-card"]}
         >
           {(sheet === "box" || sheet === "unwrapping") && (
             <Closed
@@ -516,6 +544,8 @@ function Closed({
   // tooEarly is reset on each tap, and the server clock has the final say.
   const locked =
     gift.status === "wrapped" && Boolean(gift.opensAt && (tooEarly || Date.parse(gift.opensAt) > Date.now() + 60_000));
+  // In the last minute the box can be tapped but may not open yet, so say when it does.
+  const due = gift.status === "wrapped" && Boolean(gift.opensAt && Date.parse(gift.opensAt) > Date.now());
   return (
     <div className={`closed ${unwrapping ? "is-unwrapping" : ""} ${unwrapping && popped ? "is-open" : ""}`}>
       <div className="closed__stage">
@@ -543,7 +573,9 @@ function Closed({
           ? `It opens ${formatOpensAt(gift.opensAt)}. Come back then.`
           : unwrapping
             ? "Untying the ribbon"
-            : "Tap the box to unwrap it"}
+            : due && gift.opensAt
+              ? `It opens ${formatOpensAt(gift.opensAt)}. Tap the box then.`
+              : "Tap the box to unwrap it"}
       </p>
       {error && (
         <p className="error" role="alert">

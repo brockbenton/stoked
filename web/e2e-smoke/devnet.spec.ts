@@ -50,7 +50,6 @@ test("create, unwrap and claim a gift on devnet", async ({ browser, baseURL }) =
 
   const recipient = await device(browser, baseURL!);
   await recipient.goto(link);
-  await recipient.getByRole("button", { name: /Sam sent you a gift/ }).click();
   await recipient.getByRole("button", { name: "Unwrap the gift" }).click();
   await expect(recipient.getByRole("heading", { name: "$10.00 of Nvidia" })).toBeVisible();
   await recipient.getByRole("button", { name: "Claim to my wallet" }).click();
