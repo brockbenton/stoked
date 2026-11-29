@@ -15,6 +15,7 @@
     "test:escrow": "tsx scripts/with-validator.ts --escrow vitest run -c vitest.escrow.config.ts --reporter=verbose",
     "escrow:refund": "tsx escrow/refund-expired.ts",
     "setup:mints": "tsx src/scripts/setup-mints.ts",
+    "set:token-uris": "tsx src/scripts/set-token-uris.ts",
     "multiplier": "tsx src/scripts/update-multiplier.ts"
   },
   "dependencies": {

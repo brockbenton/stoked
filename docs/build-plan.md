@@ -21,7 +21,7 @@ pnpm workspace. Vitest for tests; PGlite runs the real migrations without Docker
 
 ## Tokens
 
-Five Token-2022 mints: `tNVDA tAAPL tSPY tTSLA tCOST`. These symbols are the tickers everywhere: API, database and UI. 8 decimals, multiplier 1.0, metadata. Setup is idempotent.
+Five Token-2022 mints: `tNVDA tAAPL tSPY tTSLA tCOST`. These symbols are the tickers everywhere: API, database and UI. 8 decimals, multiplier 1.0, metadata. Setup is idempotent. `set:token-uris` points each mint's metadata `uri` at the JSON and icon in `web/public/tokens/`, so wallets show an image ([devnet.md](devnet.md#token-logos)).
 
 ```
 shares = usdCents / priceCents
