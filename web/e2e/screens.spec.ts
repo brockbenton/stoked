@@ -53,14 +53,18 @@ test("03 unwrap animation (mid-frame)", async ({ page }) => {
   await page.goto(giftUrl(ids.wrapped));
   await page.clock.runFor(1000);
   await page.clock.runFor(500);
+  await page.clock.pauseAt(new Date("2026-11-28T15:11:00.000Z")); // hold the 750ms pop open
   await page.getByRole("button", { name: "Unwrap the gift" }).click();
-  await page.clock.runFor(300); // deliver the open response so the amount is mounted
-  await expect(page.locator(".closed__amount")).toBeAttached();
-  // Freeze a frame: lid mid-lift, box falling away, amount resolving.
+  await page.clock.runFor(500); // the open response, the wind-up, then the pop
+  await expect(page.locator(".closed.is-open .closed__amount")).toBeAttached();
+  // Freeze a frame: lid flying, box dropping away, amount and confetti out.
   await page.evaluate(() => {
+    const frame: Record<string, number> = { "lid-fly": 180, "box-fall": 180, "glow-out": 180, "amount-resolve": 400 };
     for (const a of document.getAnimations()) {
+      const name = (a as CSSAnimation).animationName;
       a.pause();
-      a.currentTime = (a as CSSAnimation).animationName === "amount-resolve" ? 1000 : 850;
+      // Unnamed animations are the confetti; the other named ones are the wind-up, already over.
+      a.currentTime = name ? (frame[name] ?? 450) : 250;
     }
   });
   await screenshot(page, "03-unwrap-animation", { settle: false });

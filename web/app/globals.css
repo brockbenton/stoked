@@ -814,8 +814,39 @@ button.wcard {
   max-width: 100%;
   aspect-ratio: 26 / 22;
   border-radius: 24px;
-  box-shadow: 0 18px 40px rgb(18 55 42 / 0.18);
   overflow: visible;
+  /* The body and the lid are painted separately, so the lid can lift off. */
+  background: none;
+  isolation: isolate;
+}
+
+.wrap--box::before {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 13px) 0 0;
+  background: var(--green-900);
+  border-radius: 0 0 24px 24px;
+}
+
+.wrap--box::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: 24px;
+  box-shadow: 0 18px 40px rgb(18 55 42 / 0.18);
+}
+
+.wrap__glow {
+  position: absolute;
+  z-index: -1;
+  left: -8%;
+  right: -8%;
+  top: calc(50% - 72px);
+  height: 120px;
+  background: radial-gradient(closest-side, #f2c75c 0%, rgb(242 199 92 / 0.55) 45%, rgb(242 199 92 / 0) 100%);
+  opacity: 0;
+  pointer-events: none;
 }
 
 .wrap__ribbon {
@@ -1005,7 +1036,10 @@ button.wcard {
   justify-content: center;
   text-align: center;
   gap: 8px;
-  padding-bottom: 40px;
+  /* Out to the sheet's edges, and clipped there: the flying lid and its light never widen it. */
+  margin-inline: -20px;
+  padding: 0 20px 40px;
+  overflow-x: clip;
 }
 
 .closed__box {
@@ -1044,74 +1078,149 @@ button.wcard {
   place-items: center;
 }
 
+/* A white tag with its own background, so it reads over the box and over the page. */
 .closed__amount {
   position: absolute;
-  inset: 0 0 20px;
-  display: grid;
-  place-items: center;
+  z-index: 2; /* above the confetti */
+  top: calc(50% - 10px);
+  left: 50%;
+  padding: 8px 26px;
+  border: 3px solid var(--gold-500);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 14px 32px rgb(18 55 42 / 0.28);
   font-family: var(--display);
   font-weight: 700;
-  font-size: 34px;
-  line-height: 42px;
-  color: var(--ink);
+  font-size: 44px;
+  line-height: 52px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--green-900);
   opacity: 0;
+  transform: translate(-50%, -50%);
   pointer-events: none;
 }
 
 /*
- * Unwrap, ~1.2s: the bow loosens (0–450ms), the ribbon slides off
- * (200–600ms), the lid lifts (500–1000ms), the box falls away and the
- * amount resolves (750–1200ms).
+ * Unwrap, about 1.2s. Wind-up on tap (0–450ms): the box shakes, the bow and
+ * ribbon come off and the lid cracks open; it keeps rocking if the gift is
+ * still on its way. Then the pop (.is-open, 750ms): the lid flies off, the box
+ * drops away, the amount springs out and the confetti bursts.
  */
+.is-unwrapping .wrap--box {
+  animation:
+    box-wind-up 450ms ease-in-out forwards,
+    box-wait 640ms ease-in-out 450ms infinite;
+}
+
 .is-unwrapping .wrap__bow {
-  animation: bow-loosen 450ms ease-in forwards;
+  animation: bow-loosen 400ms cubic-bezier(0.45, 0, 0.7, 0.4) forwards;
 }
 
 .is-unwrapping .wrap__ribbon--h {
   transform-origin: left center;
-  animation: ribbon-h 400ms ease-in 200ms forwards;
+  animation: ribbon-h 300ms ease-in 120ms forwards;
 }
 
 .is-unwrapping .wrap__ribbon--v {
   transform-origin: center bottom;
-  animation: ribbon-v 400ms ease-in 200ms forwards;
+  animation: ribbon-v 300ms ease-in 120ms forwards;
+}
+
+.is-unwrapping .wrap__lid::before {
+  animation: fade-out 200ms ease-in 150ms forwards;
 }
 
 .is-unwrapping .wrap__lid {
-  animation: lid-lift 500ms cubic-bezier(0.3, 0, 0.2, 1) 500ms forwards;
+  animation: lid-lift 450ms cubic-bezier(0.3, 0, 0.2, 1) forwards;
 }
 
-.is-unwrapping .wrap--box {
-  animation: box-fall 450ms ease-in 750ms forwards;
+.is-unwrapping .wrap__glow {
+  animation: glow-in 450ms ease-in forwards;
 }
 
-.is-unwrapping .closed__amount {
-  animation: amount-resolve 450ms ease-out 750ms forwards;
+/* The whole box's shadow would outline the lid that has just left. */
+.is-unwrapping .wrap--box::after {
+  animation: fade-out 200ms ease 180ms forwards;
 }
 
-.is-unwrapping .closed__title,
-.is-unwrapping .closed__sub {
-  animation: fade-out 300ms ease 800ms forwards;
+.is-open .wrap--box {
+  animation: box-fall 500ms cubic-bezier(0.4, 0, 0.7, 0.6) forwards;
+}
+
+.is-open .wrap__lid {
+  animation: lid-fly 480ms cubic-bezier(0.15, 0.7, 0.4, 1) forwards;
+}
+
+.is-open .wrap__glow {
+  animation: glow-out 520ms ease-out forwards;
+}
+
+.is-open .closed__amount {
+  animation: amount-resolve 520ms ease-out forwards;
+}
+
+.is-open .closed__title,
+.is-open .closed__sub {
+  animation: fade-out 200ms ease forwards;
+}
+
+@keyframes box-wind-up {
+  18% {
+    transform: scale(0.95, 0.93);
+  }
+  38% {
+    transform: rotate(-3.5deg) scale(1.01);
+  }
+  58% {
+    transform: rotate(3.5deg) scale(1.03);
+  }
+  78% {
+    transform: rotate(-2deg) scale(1.04);
+  }
+  100% {
+    transform: scale(1.05);
+  }
+}
+
+@keyframes box-wait {
+  0%,
+  100% {
+    transform: scale(1.05);
+  }
+  25% {
+    transform: rotate(-1.8deg) scale(1.05);
+  }
+  75% {
+    transform: rotate(1.8deg) scale(1.05);
+  }
 }
 
 @keyframes bow-loosen {
-  50% {
-    transform: scale(1.15) rotate(-8deg);
+  40% {
+    transform: scale(1.2) rotate(-8deg);
+    opacity: 1;
   }
   100% {
-    transform: translate(-30px, -50px) scale(0.7) rotate(-35deg);
+    transform: translate(-36px, -76px) scale(0.7) rotate(-50deg);
     opacity: 0;
   }
 }
 
 @keyframes ribbon-h {
+  65% {
+    opacity: 1;
+  }
   to {
-    transform: translateX(110%) scaleX(0.4);
+    transform: translateX(55%) scaleX(0.2);
     opacity: 0;
   }
 }
 
 @keyframes ribbon-v {
+  65% {
+    opacity: 1;
+  }
   to {
     transform: scaleY(0);
     opacity: 0;
@@ -1119,30 +1228,84 @@ button.wcard {
 }
 
 @keyframes lid-lift {
+  0%,
+  45% {
+    transform: none;
+  }
+  100% {
+    transform: translateY(-20px) rotate(-4deg);
+  }
+}
+
+@keyframes lid-fly {
+  from {
+    transform: translateY(-20px) rotate(-4deg);
+  }
+  45% {
+    opacity: 1;
+  }
   to {
-    transform: translateY(-90px) rotate(-10deg);
-    box-shadow: 0 16px 24px rgb(18 55 42 / 0.25);
+    transform: translate(34px, -190px) rotate(22deg);
     opacity: 0;
+  }
+}
+
+@keyframes glow-in {
+  0%,
+  35% {
+    opacity: 0;
+    transform: scale(0.8, 0.5);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes glow-out {
+  from {
+    opacity: 1;
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.35, 2);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.6, 2.4);
   }
 }
 
 @keyframes box-fall {
+  from {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+  22% {
+    transform: translateY(8px) scale(1.1, 0.94);
+    opacity: 1;
+  }
   to {
-    transform: translateY(24px) scale(0.92);
+    transform: translateY(150px) scale(0.72);
     opacity: 0;
   }
 }
 
+/* Solid from its first frame, so the tag is never a faint wash over the box. */
 @keyframes amount-resolve {
-  from {
-    opacity: 0;
-    filter: blur(10px);
-    transform: scale(0.9);
-  }
-  to {
+  0% {
     opacity: 1;
-    filter: none;
-    transform: none;
+    transform: translate(-50%, -50%) translateY(26px) scale(0.6);
+  }
+  55% {
+    transform: translate(-50%, -50%) translateY(-8px) scale(1.12);
+  }
+  78% {
+    transform: translate(-50%, -50%) translateY(2px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%);
   }
 }
 
@@ -1152,25 +1315,37 @@ button.wcard {
   }
 }
 
-@keyframes fade-in-full {
-  to {
-    opacity: 1;
-  }
+/* ---------- confetti: the burst on a live unwrap ---------- */
+
+.confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 1; /* over the sheet, under the amount and the reveal's text and buttons */
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.confetti__piece {
+  position: absolute;
+  opacity: 0;
+  will-change: transform, opacity;
 }
 
 .reveal {
+  position: relative;
+  z-index: 2; /* confetti falls behind it */
   display: flex;
   flex-direction: column;
   flex: 1;
   padding-top: 24px;
-  animation: resolve 420ms ease-out;
+  animation: resolve 320ms ease-out;
 }
 
+/* Starts half there, so the amount is readable as soon as the view switches. */
 @keyframes resolve {
   from {
-    opacity: 0;
-    filter: blur(6px);
-    transform: translateY(8px);
+    opacity: 0.5;
+    transform: translateY(14px) scale(0.97);
   }
 }
 
@@ -1249,15 +1424,14 @@ button.wcard {
     animation: fade-in 200ms ease-out;
   }
 
+  /* .is-open is never set with reduced motion, and there's no confetti. */
   .is-unwrapping .wrap__bow,
   .is-unwrapping .wrap__ribbon--h,
   .is-unwrapping .wrap__ribbon--v,
-  .is-unwrapping .closed__title,
-  .is-unwrapping .closed__sub {
-    animation: none;
-  }
-
-  .is-unwrapping .wrap__lid {
+  .is-unwrapping .wrap__lid,
+  .is-unwrapping .wrap__lid::before,
+  .is-unwrapping .wrap__glow,
+  .is-unwrapping .wrap--box::after {
     animation: none;
   }
 
@@ -1265,8 +1439,13 @@ button.wcard {
     animation: fade-out 200ms ease forwards;
   }
 
+  /* The tag appears solid while the box fades behind it. */
   .is-unwrapping .closed__amount {
-    animation: fade-in-full 200ms ease forwards;
+    opacity: 1;
+  }
+
+  .confetti {
+    display: none;
   }
 
   .skeleton,

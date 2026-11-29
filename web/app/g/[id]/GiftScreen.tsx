@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CardMeta, OpenedCard, WrappedCard } from "@/components/Cards";
 import { ClaimActions, type WalletChoice } from "@/components/ClaimActions";
+import { burstOrigin, Confetti, type BurstOrigin } from "@/components/Confetti";
 import { GiftBox } from "@/components/GiftBox";
 import { Sheet } from "@/components/Sheet";
 import { ValueLine } from "@/components/ValueLine";
@@ -22,7 +23,9 @@ type Claim =
   | { k: "failed"; message: string }
   | { k: "expired" };
 
-const UNWRAP_MS = 1200;
+/** The unwrap is a wind-up then a pop, about 1.2s together. */
+const WIND_UP_MS = 450;
+const POP_MS = 750;
 const REDUCED_MS = 250;
 const POLL_MS = 1500;
 const POLLS_BEFORE_STUCK = 6;
@@ -65,10 +68,14 @@ export function GiftScreen({ id }: { id: string }) {
   }, []);
 
   const unwrapping = useRef(false);
+  /** Set when a live unwrap pops the lid; cleared once the confetti has fallen. */
+  const [burst, setBurst] = useState<BurstOrigin | null>(null);
   const loadRef = useRef(load);
   loadRef.current = load;
   const claimRef = useRef(claim);
   claimRef.current = claim;
+  const sheetRef = useRef(sheet);
+  sheetRef.current = sheet;
 
   const fetchGift = useCallback(async () => {
     setLoad({ k: "loading" });
@@ -226,19 +233,37 @@ export function GiftScreen({ id }: { id: string }) {
     setTooEarly(false);
     setOpenError(null);
     setSheet("unwrapping");
-    const minDelay = sleep(reducedMotion() ? REDUCED_MS : UNWRAP_MS);
+    setBurst(null);
+    const still = reducedMotion();
+    const minDelay = sleep(still ? REDUCED_MS : WIND_UP_MS);
     try {
-      // Show the amount as soon as it's known so it can resolve mid-animation.
+      // The box winds up while the gift is fetched. The pop waits for both, so a slow
+      // response never leaves the amount or the confetti behind.
       const g = await getGiftClient().openGift(id, token);
       setGift(g);
       await minDelay;
-      setSheet("reveal");
+      // Closing the sheet mid-unwrap sticks: no pop, and the result doesn't reopen it.
+      if (!still && sheetRef.current === "unwrapping") {
+        setBurst(burstOrigin(".closed__stage"));
+        await sleep(POP_MS);
+      }
+      // A box reopened from the card in the meantime moves on to what was inside.
+      setSheet((s) => (s === null ? null : "reveal"));
+      // The card that took focus at the close has been replaced; don't leave focus nowhere.
+      if (sheetRef.current === null && document.activeElement === document.body) {
+        document.getElementById("show-gift")?.focus();
+      }
     } catch (e) {
       const code = codeOf(e);
-      setSheet("box");
+      setSheet((s) => (s === "unwrapping" ? "box" : s));
       if (code === "too_early") setTooEarly(true);
-      else if (code === "invalid_state") void fetchGift();
-      else setOpenError(code === "offline" ? "You're offline. Connect and tap the box again." : "Couldn't unwrap it. Try again.");
+      else if (code === "invalid_state") {
+        // fetchGift can open the sheet, so after a close only refresh the gift.
+        if (sheetRef.current === null) void getGiftClient().getGift(id).then(setGift, () => undefined);
+        else void fetchGift();
+      } else {
+        setOpenError(code === "offline" ? "You're offline. Connect and tap the box again." : "Couldn't unwrap it. Try again.");
+      }
     } finally {
       unwrapping.current = false;
     }
@@ -420,7 +445,10 @@ export function GiftScreen({ id }: { id: string }) {
       {gift && sheet !== null && (
         <Sheet
           fromName={gift.senderName}
-          onClose={closeSheet}
+          onClose={() => {
+            setBurst(null); // reopening the sheet must not replay it
+            closeSheet();
+          }}
           labelledBy="sheet-title"
           returnFocusTo={["gift-notice", "show-gift", "wrapped-card"]}
         >
@@ -428,6 +456,7 @@ export function GiftScreen({ id }: { id: string }) {
             <Closed
               gift={gift}
               unwrapping={sheet === "unwrapping"}
+              popped={burst !== null}
               tooEarly={tooEarly}
               error={openError}
               onUnwrap={unwrap}
@@ -436,6 +465,8 @@ export function GiftScreen({ id }: { id: string }) {
           {sheet === "reveal" && gift.status !== "wrapped" && (
             <Reveal gift={gift} claim={claim} onClaim={doClaim} onSwap={doSwap} />
           )}
+          {/* A sibling of both views, so it keeps falling across the switch to the reveal. */}
+          {burst && <Confetti origin={burst} onDone={() => setBurst(null)} />}
         </Sheet>
       )}
     </main>
@@ -498,12 +529,14 @@ function LoadError({ code, onRetry }: { code: string; onRetry: () => void }) {
 function Closed({
   gift,
   unwrapping,
+  popped,
   tooEarly,
   error,
   onUnwrap,
 }: {
   gift: PublicGift;
   unwrapping: boolean;
+  popped: boolean;
   tooEarly: boolean;
   error: string | null;
   onUnwrap: () => void;
@@ -514,7 +547,7 @@ function Closed({
   // In the last minute the box can be tapped but may not open yet, so say when it does.
   const due = gift.status === "wrapped" && Boolean(gift.opensAt && Date.parse(gift.opensAt) > Date.now());
   return (
-    <div className={`closed ${unwrapping ? "is-unwrapping" : ""}`}>
+    <div className={`closed ${unwrapping ? "is-unwrapping" : ""} ${unwrapping && popped ? "is-open" : ""}`}>
       <div className="closed__stage">
         <button
           type="button"
