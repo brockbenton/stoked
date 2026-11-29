@@ -93,7 +93,6 @@ test("pay for a gift from a wallet and claim it to another, on devnet", async ({
 
   const to = await device(browser, baseURL!, recipient);
   await to.page.goto(link);
-  await to.page.getByRole("button", { name: /Sam sent you a gift/ }).click();
   await to.page.getByRole("button", { name: "Unwrap the gift" }).click();
   await to.page.getByRole("button", { name: "Connect Phantom" }).click();
   await to.page.getByRole("button", { name: "Claim to my Phantom wallet" }).click();

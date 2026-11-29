@@ -108,8 +108,8 @@ async function readLink(page: Page) {
   return { link, id: url.pathname.split("/").pop()!, token };
 }
 
+/** The private link opens straight to the box: the only tap is on it. */
 async function unwrap(page: Page) {
-  await page.getByRole("button", { name: /Sam sent you a gift/ }).click();
   await page.getByRole("button", { name: "Unwrap the gift" }).click();
   await expect(page.getByRole("heading", { name: "$10.00 of Nvidia" })).toBeVisible();
 }
