@@ -1,0 +1,11 @@
+{
+  "name": "Costco (devnet test token)",
+  "symbol": "tCOST",
+  "description": "A Stoked devnet test token labelled COST. It has no value, is not a share of stock, and is not issued or endorsed by the company it is named after.",
+  "image": "https://stoked-ebon.vercel.app/tokens/tCOST.png",
+  "external_url": "https://stoked-ebon.vercel.app",
+  "properties": {
+    "category": "image",
+    "files": [{ "uri": "https://stoked-ebon.vercel.app/tokens/tCOST.png", "type": "image/png" }]
+  }
+}

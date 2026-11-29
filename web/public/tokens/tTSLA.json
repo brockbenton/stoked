@@ -1,0 +1,11 @@
+{
+  "name": "Tesla (devnet test token)",
+  "symbol": "tTSLA",
+  "description": "A Stoked devnet test token labelled TSLA. It has no value, is not a share of stock, and is not issued or endorsed by the company it is named after.",
+  "image": "https://stoked-ebon.vercel.app/tokens/tTSLA.png",
+  "external_url": "https://stoked-ebon.vercel.app",
+  "properties": {
+    "category": "image",
+    "files": [{ "uri": "https://stoked-ebon.vercel.app/tokens/tTSLA.png", "type": "image/png" }]
+  }
+}
