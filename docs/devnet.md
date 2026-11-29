@@ -37,12 +37,9 @@ Payment token for wallet payments: Circle's devnet USDC, [`4zMMC9srt5Ri5X14GAgXh
 
 6. Deploy. Vercel builds a preview for each pull request and deploys production when a change is merged to `main`. To deploy a preview by hand, run `vercel deploy --project stoked` from the repo root.
 
-Escrow and wallet payments are off unless you set their variables: see [turning them on](escrow.md#turning-it-on).
+Escrow and wallet payments are off unless you set their variables: see [turning them on](escrow.md#turning-it-on). The live demo has wallet payments on; the [README](../README.md#try-it) shows how to try them.
 
-### Trying wallet payments
-
-1. Install Phantom, and in its settings turn on Testnet Mode (Developer Settings) with Solana set to Devnet.
-2. Get devnet SOL from [faucet.solana.com](https://faucet.solana.com) and devnet USDC from [faucet.circle.com](https://faucet.circle.com) for the sending wallet. A $10 gift costs 10 USDC plus about 0.01 SOL. To change a mint's multiplier, for example to show a dividend, run `pnpm --filter @stoked/chain multiplier tNVDA 1.002`.
+To change a mint's multiplier, for example to show a dividend, run `pnpm --filter @stoked/chain multiplier tNVDA 1.002`.
 
 ## Token logos
 
@@ -78,18 +75,4 @@ pnpm --filter @stoked/web test:smoke
 
 On a deployment with wallet payments, also set `SMOKE_SENDER_SECRET` to a throwaway devnet keypair (JSON byte array) holding the payment token and some SOL. The test then pays from it, claims to a new wallet and checks both transactions.
 
-## Last verified
-
-All on 2026-11-27 (UTC).
-
-- Smoke test passed on preview `stoked-git-g8-escrow-brockbentons-projects.vercel.app` (commit `e670b4a`, escrow off). It confirmed the genesis hash `EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG` (devnet). [Claim transaction](https://explorer.solana.com/tx/2nejcNSW7xkpXtQBVpMLq1o9XnsuWJJUTj7NX3mFpPNJ4WhA5ciyDuvEjERH3psvFTEzS5UdDqyZHmWE9FeuUJRQ?cluster=devnet): 4356918 raw tNVDA from the treasury to `8KDMyvNwrU3U3qtymiaudhmAKWDsEtnZEnqZ2kcVEx7S`.
-- Wallet smoke test passed on preview `stoked-git-wallet-pay-brockbentons-projects.vercel.app` (commit `18fa8ac`), paying with a stand-in test token and a simulated Phantom. [Payment and escrow](https://explorer.solana.com/tx/3PF34hDRY28w1utnqKFFLkUFdgkD1LugMfchtYqQZAWARky8tPz1LpBdcJAtNdaySZuxwVhaY3CzxjADRhAqEijM?cluster=devnet): 10000000 base units paid, 4356918 raw tNVDA locked. [Claim](https://explorer.solana.com/tx/5piVjDvs7ZvFqtqv9E8mV89bNsMN4vrSuhu6XsN1xPrhHmrUiYqq27YvRAs8S3MEeMgwyYgFdLxFzGmANjm1dRLy?cluster=devnet) to a second wallet.
-- On an earlier preview, anonymous reads of `gifts` and `prices`, with both the anon and publishable keys, returned no rows while a gift existed.
-
-## Limits
-
-- Prices are built-in demo values while the `prices` table is empty. The API marks them "Demo price (not live)"; the app doesn't show that.
-- Not tested in Safari or on a phone.
-- The first smoke test doesn't work with `STOKED_ESCROW=1`: it expects the claim to debit the treasury.
-- Wallet payments haven't been tried with the real Phantom app or with Circle's USDC.
-- Public devnet RPC can be slow: the smoke test took under 2 minutes.
+The unpaid test is skipped when `SMOKE_SENDER_SECRET` is set. It fails with `STOKED_ESCROW=1`, because it expects the claim to debit the treasury.
