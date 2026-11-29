@@ -2,7 +2,7 @@
  * The 1:1 flow with nothing mocked: two isolated browser contexts (sender and
  * recipient) against the real API, the real migration and a local validator.
  */
-import { expect, test, type Browser, type BrowserContext, type Page, type Request } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Page, type Request, type Response } from "@playwright/test";
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import { deriveMintAddresses, getTokenBalance, parseSecretKey, updateMultiplier } from "@stoked/chain";
 import { PublicGift, TICKERS, type Ticker } from "@stoked/shared";
@@ -52,8 +52,8 @@ async function wrapGift(page: Page, opts: { note: string }): Promise<{ id: strin
   return { id, token, link };
 }
 
+/** The private link opens straight to the box: the only tap is on it. */
 async function unwrap(page: Page) {
-  await page.getByRole("button", { name: /Sam sent you a gift/ }).click();
   await page.getByRole("button", { name: "Unwrap the gift" }).click();
   await expect(page.getByRole("heading", { name: "$10.00 of Nvidia" })).toBeVisible();
 }
@@ -209,6 +209,74 @@ test("a refresh in the middle of a claim recovers, and pays once", async ({ brow
   expect(history.map((h) => h.signature)).toEqual([gift.claimSignature]);
 
   await Promise.all([sender, recipient].map((d) => d.context.close()));
+});
+
+test("the box opens on arrival, a close outlasts polls and reconnects, and a wrong link does no harm", async ({
+  browser,
+  baseURL,
+}) => {
+  const sender = await device(browser, baseURL!);
+  const { id, link } = await wrapGift(sender.page, { note: "Close me" });
+  const { context, page } = await device(browser, baseURL!);
+  const dialog = page.getByRole("dialog", { name: "Sam sent you a gift" });
+  const card = page.getByRole("button", { name: /Sam sent you a gift/ });
+  const close = page.getByRole("button", { name: "Close" });
+  const path = `/api/gifts/${id}`;
+  const isRead = (r: Response) => r.request().method() === "GET" && new URL(r.url()).pathname === path;
+  const reconnect = async () => {
+    await context.setOffline(true);
+    await expect(page.getByText(/You’re offline\./)).toBeVisible();
+    await context.setOffline(false);
+  };
+
+  // The first load fails. The one that works after reconnecting is the arrival.
+  await context.route(`**${path}`, (route) => route.abort());
+  await page.goto(link);
+  await expect(page.getByRole("heading", { name: "Couldn’t load this gift" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await context.unroute(`**${path}`);
+  await reconnect();
+  await expect(dialog).toBeFocused();
+
+  // Closed, it stays closed while real polls and another reconnect go by.
+  await close.click();
+  await expect(card).toBeFocused();
+  for (let poll = 0; poll < 2; poll++) await page.waitForResponse(isRead);
+  await reconnect();
+  await page.waitForResponse(isRead);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(card).toBeFocused();
+  // Loading the page again is a new arrival.
+  await page.reload();
+  await expect(dialog).toBeFocused();
+
+  // The sender's view of the same gift never opens it.
+  const bare = await device(browser, baseURL!);
+  await bare.page.goto(`/g/${id}`);
+  await expect(bare.page.getByText("You sent Maya a gift")).toBeVisible();
+  await bare.page.waitForResponse(isRead);
+  await expect(bare.page.getByRole("dialog")).toHaveCount(0);
+
+  // A wrong token shows the box but can't open it.
+  const wrong = await device(browser, baseURL!);
+  await wrong.page.goto(`/g/${id}#t=${"x".repeat(43)}`);
+  await wrong.page.getByRole("button", { name: "Unwrap the gift" }).click();
+  await expect(wrong.page.getByRole("dialog").getByRole("alert")).toHaveText("Couldn't unwrap it. Try again.");
+  expect((await giftState(sender.page, id)).status).toBe("wrapped");
+  await wrong.page.getByRole("button", { name: "Close" }).click();
+  await expect(wrong.page.getByRole("button", { name: /Sam sent you a gift/ })).toBeFocused();
+  // Pasting the right link over it: the close still holds, and the card now unwraps.
+  await wrong.page.evaluate((hash) => void (window.location.hash = hash), new URL(link).hash);
+  await wrong.page.waitForResponse(isRead);
+  await expect(wrong.page.getByRole("dialog")).toHaveCount(0);
+  await wrong.page.getByRole("button", { name: /Sam sent you a gift/ }).click();
+  await expect(wrong.page.getByRole("dialog").getByRole("alert")).toHaveCount(0);
+  await unwrap(wrong.page);
+  // The first recipient's open box follows along, from its own poll.
+  await expect(page.getByRole("heading", { name: "$10.00 of Nvidia" })).toBeVisible();
+  expect((await giftState(sender.page, id)).status).toBe("opened");
+
+  await Promise.all([sender.context, context, bare.context, wrong.context].map((c) => c.close()));
 });
 
 test("the link preview reveals nothing about the gift", async ({ browser, baseURL }) => {

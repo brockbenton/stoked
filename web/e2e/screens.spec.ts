@@ -34,14 +34,16 @@ test("01b compose sent (sender's wrapped card)", async ({ page }) => {
 test("02 wrapped card", async ({ page }) => {
   await page.goto(giftUrl(ids.wrapped));
   await page.clock.runFor(1000);
-  await expect(page.getByRole("button", { name: /Alex sent you a gift/ })).toBeVisible();
+  // The box opens on arrival; closing it leaves the card.
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Alex sent you a gift/ })).toBeFocused();
   await screenshot(page, "02-wrapped-card");
 });
 
 test("03a closed", async ({ page }) => {
   await page.goto(giftUrl(ids.wrapped));
   await page.clock.runFor(1000);
-  await page.getByRole("button", { name: /Alex sent you a gift/ }).click();
   await expect(page.getByRole("button", { name: "Unwrap the gift" })).toBeVisible();
   await page.clock.runFor(500);
   await screenshot(page, "03a-closed");
@@ -50,7 +52,6 @@ test("03a closed", async ({ page }) => {
 test("03 unwrap animation (mid-frame)", async ({ page }) => {
   await page.goto(giftUrl(ids.wrapped));
   await page.clock.runFor(1000);
-  await page.getByRole("button", { name: /Alex sent you a gift/ }).click();
   await page.clock.runFor(500);
   await page.getByRole("button", { name: "Unwrap the gift" }).click();
   await page.clock.runFor(300); // deliver the open response so the amount is mounted
@@ -68,7 +69,6 @@ test("03 unwrap animation (mid-frame)", async ({ page }) => {
 test("03b reveal", async ({ page }) => {
   await page.goto(giftUrl(ids.wrapped));
   await page.clock.runFor(1000);
-  await page.getByRole("button", { name: /Alex sent you a gift/ }).click();
   await page.getByRole("button", { name: "Unwrap the gift" }).click();
   await page.clock.runFor(2000);
   await expect(page.getByRole("heading", { name: "$10.00 of Nvidia" })).toBeVisible();
@@ -110,7 +110,6 @@ test.describe("loading, error and edge states", () => {
   test("not openable yet", async ({ page }) => {
     await page.goto(giftUrl(ids.wrappedScheduled));
     await page.clock.runFor(1000);
-    await page.getByRole("button", { name: /Alex sent you a gift/ }).click();
     await expect(page.getByRole("button", { name: /locked until it opens/ })).toHaveAttribute("aria-disabled", "true");
     await expect(page.getByText(/It opens Fri, Dec 25/)).toBeVisible();
     await page.clock.runFor(500);
@@ -163,6 +162,7 @@ test.describe("loading, error and edge states", () => {
     await page.goto(giftUrl(ids.wrapped, { token: false }));
     await page.clock.runFor(1000);
     await expect(page.getByText(/Only the private link Maya received/)).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await screenshot(page, "state-sender-view");
   });
 });

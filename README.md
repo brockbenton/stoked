@@ -9,7 +9,7 @@ Stoked runs on Solana **devnet**. The tokens are test tokens with no monetary va
 ## How it works
 
 1. **Send.** Pick a stock (NVDA, AAPL, SPY, TSLA or COST), an amount ($10, $25 or $50), a note and an opening time, then share the private link. Its preview doesn't reveal the contents.
-2. **Unwrap.** The recipient opens the gift and can swap it for a different stock.
+2. **Unwrap.** The recipient's link opens straight to the wrapped box. One tap unwraps it, and they can swap it for a different stock.
 3. **Claim.** Their browser creates a wallet with a non-exportable private key, and the tokens are sent to it. The sender sees the gift's status update.
 
 To prevent double payment, each claim's transaction signature is stored before sending and checked before any retry.
